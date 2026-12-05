@@ -1,0 +1,299 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'Inter', sans-serif;
+  color: #e8edf5;
+  background: #080d18;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 0%, #14213a 0%, transparent 55%),
+    #080d18;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  height: 82px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #1c2739;
+  background: rgba(8, 13, 24, 0.85);
+}
+
+header h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+header h1 span {
+  color: #668cff;
+}
+
+header > p {
+  color: #8492a8;
+  font-size: 13px;
+  margin-left: auto;
+  margin-right: 28px;
+}
+
+header button {
+  background: #668cff;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+header button:hover,
+.actions button:first-child:hover {
+  background: #5077e8;
+}
+
+.main-content {
+  width: min(100% - 40px, 560px);
+  margin: auto;
+  padding: 65px 0 90px;
+  text-align: center;
+}
+
+.main-content h2 {
+  font-size: clamp(28px, 5vw, 42px);
+  letter-spacing: -1.8px;
+  margin: 0 0 14px;
+}
+
+.main-content > p {
+  color: #8d9bb0;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 38px;
+}
+
+.name-box {
+  display: flex;
+  align-items: center;
+  background: #111a2a;
+  border: 1px solid #2a3850;
+  border-radius: 10px;
+  padding: 5px 18px;
+  height: 62px;
+  transition: border-color 0.2s;
+}
+
+.name-box:focus-within {
+  border-color: #668cff;
+}
+
+.name-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 16px;
+}
+
+.name-box input::placeholder {
+  color: #617087;
+}
+
+.name-box span {
+  color: #668cff;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.actions button {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.actions button:first-child {
+  background: #668cff;
+  color: white;
+}
+
+/* Register Name button */
+.actions button:nth-child(2) {
+  background: #668cff;
+  color: white;
+}
+
+.actions button:nth-child(2):hover {
+  background: #5077e8;
+}
+
+.actions button:last-child {
+  background: #172338;
+  color: #cbd6e8;
+  border: 1px solid #2a3850;
+}
+
+.actions button:last-child:hover {
+  background: #202f49;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.status {
+  color: #a9bbd8;
+  font-size: 13px;
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #2a3850;
+  border-radius: 10px;
+  background: #111a2a;
+  text-align: left;
+}
+
+.result h3 {
+  margin: 0 0 12px;
+  color: #668cff;
+}
+
+.result p {
+  margin: 0;
+  color: #b3c0d3;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  margin-top: auto;
+  padding: 24px;
+  border-top: 1px solid #1c2739;
+  text-align: center;
+  color: #64738a;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+footer p {
+  margin: 2px;
+}
+
+@media (max-width: 600px) {
+  header {
+    padding: 0 20px;
+    height: 72px;
+  }
+
+  header > p {
+    display: none;
+  }
+
+  header button {
+    padding: 10px 13px;
+    font-size: 12px;
+  }
+
+  .main-content {
+    padding-top: 55px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+}
+
+.fee-info {
+  margin-top: 12px;
+  padding: 12px 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  flex-wrap: wrap;
+}
+
+.fee-info span {
+  color: #8492a8;
+  font-size: 12px;
+}
+
+.fee-info strong {
+  color: #668cff;
+  font-size: 14px;
+  margin-left: auto;
+}
+
+.fee-info small {
+  width: 100%;
+  color: #64738a;
+  font-size: 11px;
+  text-align: left;
+}
+
+.status a {
+  color: #668cff;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+
+.status a:hover {
+  color: #8daaff;
+  text-decoration: underline;
+}
+
+.name-counter p {
+  color: #8492a8;
+  font-size: 18px;
+  font-weight: 400;
+  margin-top: 4px;
+  margin-bottom: 50px;
+
+}
