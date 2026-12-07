@@ -421,7 +421,7 @@ function App() {
         <p>Powered by LONGYU Network</p>
 
         <p>
-          LONGYU Testnet · Chain ID 668801 · Created by:{" "}
+          LONGYU Testnet · Chain ID 668801  · RPC https://rpc-testnet.longyu.network · Created by:{" "}
           <a href="https://x.com/RealJaredCrypto">
             Jared
           </a>
