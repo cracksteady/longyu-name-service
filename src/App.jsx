@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ethers } from "ethers";
 import {
   connectWallet,
@@ -20,18 +20,85 @@ function App() {
   const [transactionHash, setTransactionHash] = useState("");
   const [checking, setChecking] = useState(false);
 
-  async function loadTotalNames() {
+  const loadTotalNames = useCallback(async () => {
     try {
       const total = await getTotalRegisteredNames();
       setTotalNames(total);
     } catch (error) {
       console.error("Unable to load registered names:", error);
     }
-  }
+  }, []);
+
+  // Automatically detect and monitor OKX Wallet
+  useEffect(() => {
+    const okx = window.okxwallet;
+
+    if (!okx) return;
+
+    let active = true;
+
+    async function syncWallet() {
+      try {
+        const accounts = await okx.request({
+          method: "eth_accounts"
+        });
+
+        const chainId = await okx.request({
+          method: "eth_chainId"
+        });
+
+        if (!active) return;
+
+        if (accounts && accounts.length > 0) {
+          if (BigInt(chainId) === 668801n) {
+            setWallet(accounts[0]);
+          } else {
+            setWallet("");
+          }
+        } else {
+          setWallet("");
+        }
+      } catch (error) {
+        console.error("Unable to detect wallet:", error);
+      }
+    }
+
+    function handleAccountsChanged(accounts) {
+      if (accounts && accounts.length > 0) {
+        syncWallet();
+      } else {
+        setWallet("");
+        setStatus("Wallet disconnected.");
+      }
+    }
+
+    function handleChainChanged() {
+      syncWallet();
+    }
+
+    function handleDisconnect() {
+      setWallet("");
+      setStatus("Wallet disconnected.");
+    }
+
+    syncWallet();
+
+    okx.on("accountsChanged", handleAccountsChanged);
+    okx.on("chainChanged", handleChainChanged);
+    okx.on("disconnect", handleDisconnect);
+
+    return () => {
+      active = false;
+
+      okx.removeListener("accountsChanged", handleAccountsChanged);
+      okx.removeListener("chainChanged", handleChainChanged);
+      okx.removeListener("disconnect", handleDisconnect);
+    };
+  }, []);
 
   useEffect(() => {
     loadTotalNames();
-  }, []);
+  }, [loadTotalNames]);
 
   async function handleConnect() {
     try {
@@ -41,6 +108,7 @@ function App() {
       const network = await connection.provider.getNetwork();
 
       if (network.chainId !== 668801n) {
+        setWallet("");
         throw new Error("Please switch OKX Wallet to LONGYU Testnet.");
       }
 
@@ -94,6 +162,12 @@ function App() {
       setTransactionHash("");
 
       const { signer } = await connectWallet();
+      const currentAddress = await signer.getAddress();
+
+      if (currentAddress.toLowerCase() !== wallet.toLowerCase()) {
+        throw new Error("Wallet account changed. Please reconnect.");
+      }
+
       const contract = await getNameService(signer);
       const fee = await contract.registrationFee();
 
@@ -142,6 +216,12 @@ function App() {
     }
   }
 
+  function handleDisconnect() {
+    setWallet("");
+    setResolvedAddress("");
+    setStatus("Wallet disconnected from this website.");
+  }
+
   return (
     <main className="app">
       <header>
@@ -149,15 +229,7 @@ function App() {
         <p>Decentralized Name Service</p>
 
         <button
-          onClick={() => {
-            if (wallet) {
-              setWallet("");
-              setResolvedAddress("");
-              setStatus("Wallet disconnected from this website.");
-            } else {
-              handleConnect();
-            }
-          }}
+          onClick={wallet ? handleDisconnect : handleConnect}
         >
           {wallet
             ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}`
@@ -248,7 +320,10 @@ function App() {
 
       <footer>
         <p>Powered by LONGYU Network</p>
-        <p>LONGYU Testnet · Chain ID 668801</p>
+        <p>
+          LONGYU Testnet · Chain ID 668801 · Created by:{" "}
+          <a href="https://x.com/RealJaredCrypto">Jared</a>
+        </p>
       </footer>
     </main>
   );
