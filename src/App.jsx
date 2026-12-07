@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from "react";
 import { ethers } from "ethers";
 import {
   connectWallet,
+  getWalletProvider,
+  getAvailableWallets,
   getNameService,
   getReadOnlyNameService,
   getTotalRegisteredNames
@@ -11,6 +13,11 @@ import "./App.css";
 
 function App() {
   const [wallet, setWallet] = useState("");
+  const [selectedWallet, setSelectedWallet] = useState("");
+  const [availableWallets, setAvailableWallets] = useState([]);
+  const [walletsLoading, setWalletsLoading] = useState(true);
+  const [showWalletSelector, setShowWalletSelector] = useState(false);
+
   const [totalNames, setTotalNames] = useState(0);
   const [name, setName] = useState("");
   const [resolvedAddress, setResolvedAddress] = useState("");
@@ -20,6 +27,13 @@ function App() {
   const [transactionHash, setTransactionHash] = useState("");
   const [checking, setChecking] = useState(false);
 
+  // Debug wallet state
+  useEffect(() => {
+    console.log("LONGYU wallet state:", wallet);
+    console.log("Selected wallet:", selectedWallet);
+  }, [wallet, selectedWallet]);
+
+  // Load registered names counter
   const loadTotalNames = useCallback(async () => {
     try {
       const total = await getTotalRegisteredNames();
@@ -29,46 +43,94 @@ function App() {
     }
   }, []);
 
-  // Automatically detect and monitor OKX Wallet
+  // Discover supported wallets
   useEffect(() => {
-    const okx = window.okxwallet;
+    let active = true;
 
-    if (!okx) return;
+    async function detectWallets() {
+      try {
+        const wallets = await getAvailableWallets();
+
+        if (active) {
+          setAvailableWallets(wallets);
+
+          if (wallets.length === 1) {
+            setSelectedWallet(wallets[0].id);
+          }
+        }
+      } catch (error) {
+        console.error("Unable to detect wallets:", error);
+      } finally {
+        if (active) {
+          setWalletsLoading(false);
+        }
+      }
+    }
+
+    detectWallets();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Monitor the selected wallet and synchronize its state
+  useEffect(() => {
+    if (!selectedWallet) return;
+
+    const provider = getWalletProvider(selectedWallet);
+
+    if (!provider) return;
 
     let active = true;
 
     async function syncWallet() {
       try {
-        const accounts = await okx.request({
+        const accounts = await provider.request({
           method: "eth_accounts"
         });
 
-        const chainId = await okx.request({
+        const chainId = await provider.request({
           method: "eth_chainId"
         });
 
         if (!active) return;
 
         if (accounts && accounts.length > 0) {
+          // Always display the connected wallet address,
+          // even when the wallet is on the wrong network.
+          setWallet(accounts[0]);
+
           if (BigInt(chainId) === 668801n) {
-            setWallet(accounts[0]);
+            setStatus("");
           } else {
-            setWallet("");
+            setStatus(
+              `Please switch ${
+                selectedWallet === "metamask"
+                  ? "MetaMask"
+                  : "OKX Wallet"
+              } to LONGYU Testnet.`
+            );
           }
         } else {
           setWallet("");
+          setStatus("Wallet is not connected.");
         }
       } catch (error) {
-        console.error("Unable to detect wallet:", error);
+        console.error("Unable to synchronize wallet:", error);
+
+        if (active) {
+          setWallet("");
+        }
       }
     }
 
     function handleAccountsChanged(accounts) {
-      if (accounts && accounts.length > 0) {
-        syncWallet();
-      } else {
+      if (!accounts || accounts.length === 0) {
         setWallet("");
         setStatus("Wallet disconnected.");
+      } else {
+        syncWallet();
       }
     }
 
@@ -83,42 +145,66 @@ function App() {
 
     syncWallet();
 
-    okx.on("accountsChanged", handleAccountsChanged);
-    okx.on("chainChanged", handleChainChanged);
-    okx.on("disconnect", handleDisconnect);
+    provider.on("accountsChanged", handleAccountsChanged);
+    provider.on("chainChanged", handleChainChanged);
+    provider.on("disconnect", handleDisconnect);
 
     return () => {
       active = false;
 
-      okx.removeListener("accountsChanged", handleAccountsChanged);
-      okx.removeListener("chainChanged", handleChainChanged);
-      okx.removeListener("disconnect", handleDisconnect);
+      provider.removeListener("accountsChanged", handleAccountsChanged);
+      provider.removeListener("chainChanged", handleChainChanged);
+      provider.removeListener("disconnect", handleDisconnect);
     };
-  }, []);
+  }, [selectedWallet]);
 
+  // Load total registered names
   useEffect(() => {
     loadTotalNames();
   }, [loadTotalNames]);
 
-  async function handleConnect() {
+  // Connect selected wallet
+  async function handleConnect(walletType) {
     try {
       setStatus("");
 
-      const connection = await connectWallet();
+      const connection = await connectWallet(walletType);
+
+      // Immediately update the interface after wallet approval
+      setSelectedWallet(walletType);
+      setWallet(connection.address);
+      setShowWalletSelector(false);
+
       const network = await connection.provider.getNetwork();
 
       if (network.chainId !== 668801n) {
-        setWallet("");
-        throw new Error("Please switch OKX Wallet to LONGYU Testnet.");
+        setStatus(
+          `Please switch ${
+            walletType === "metamask"
+              ? "MetaMask"
+              : "OKX Wallet"
+          } to LONGYU Testnet.`
+        );
+        return;
       }
 
-      setWallet(connection.address);
       setStatus("Wallet connected successfully!");
     } catch (error) {
+      console.error("Wallet connection error:", error);
       setStatus(error.shortMessage || error.message);
     }
   }
 
+  // Disconnect wallet from this website's interface
+  function handleDisconnect() {
+    setWallet("");
+    setSelectedWallet("");
+    setResolvedAddress("");
+    setStatus("Wallet disconnected from this website.");
+    setShowWalletSelector(false);
+  }
+
+  // Check name availability
   async function handleCheckAvailability() {
     if (!/^[a-z0-9]{1,32}$/.test(name)) {
       setAvailability("Use 1-32 lowercase letters or numbers.");
@@ -145,8 +231,9 @@ function App() {
     }
   }
 
+  // Register a name
   async function handleRegister() {
-    if (!wallet) {
+    if (!wallet || !selectedWallet) {
       setStatus("Please connect your wallet first.");
       return;
     }
@@ -161,7 +248,13 @@ function App() {
       setStatus("Preparing registration...");
       setTransactionHash("");
 
-      const { signer } = await connectWallet();
+      const { signer, provider } = await connectWallet(selectedWallet);
+      const network = await provider.getNetwork();
+
+      if (network.chainId !== 668801n) {
+        throw new Error("Please switch your wallet to LONGYU Testnet.");
+      }
+
       const currentAddress = await signer.getAddress();
 
       if (currentAddress.toLowerCase() !== wallet.toLowerCase()) {
@@ -173,7 +266,7 @@ function App() {
 
       const transaction = await contract.registerName(
         name,
-        wallet,
+        currentAddress,
         { value: fee }
       );
 
@@ -187,12 +280,14 @@ function App() {
 
       await loadTotalNames();
     } catch (error) {
+      console.error("Registration error:", error);
       setStatus(error.shortMessage || error.reason || error.message);
     } finally {
       setLoading(false);
     }
   }
 
+  // Resolve a name
   async function handleResolve() {
     if (!/^[a-z0-9]{1,32}$/.test(name)) {
       setStatus("Use 1-32 lowercase letters or numbers.");
@@ -216,20 +311,23 @@ function App() {
     }
   }
 
-  function handleDisconnect() {
-    setWallet("");
-    setResolvedAddress("");
-    setStatus("Wallet disconnected from this website.");
-  }
-
   return (
     <main className="app">
       <header>
-        <h1>LONGYU<span>.long</span></h1>
+        <h1>
+          LONGYU<span>.long</span>
+        </h1>
+
         <p>Decentralized Name Service</p>
 
         <button
-          onClick={wallet ? handleDisconnect : handleConnect}
+          onClick={() => {
+            if (wallet) {
+              handleDisconnect();
+            } else {
+              setShowWalletSelector(true);
+            }
+          }}
         >
           {wallet
             ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}`
@@ -258,6 +356,7 @@ function App() {
             }}
             maxLength={32}
           />
+
           <span>.long</span>
         </div>
 
@@ -320,11 +419,75 @@ function App() {
 
       <footer>
         <p>Powered by LONGYU Network</p>
+
         <p>
           LONGYU Testnet · Chain ID 668801 · Created by:{" "}
-          <a href="https://x.com/RealJaredCrypto">Jared</a>
+          <a href="https://x.com/RealJaredCrypto">
+            Jared
+          </a>
         </p>
       </footer>
+
+      {showWalletSelector && (
+        <div
+          className="wallet-modal-overlay"
+          onClick={() => setShowWalletSelector(false)}
+        >
+          <div
+            className="wallet-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="wallet-modal-close"
+              onClick={() => setShowWalletSelector(false)}
+              aria-label="Close wallet selector"
+            >
+              ×
+            </button>
+
+            <h2>Connect a Wallet</h2>
+
+            <p>
+              Choose your preferred wallet to connect to LONGYU.
+            </p>
+
+            {walletsLoading ? (
+              <p className="wallet-empty">
+                Detecting supported wallets...
+              </p>
+            ) : availableWallets.length > 0 ? (
+              <div className="wallet-options">
+                {availableWallets.map((item) => (
+                  <button
+                    key={item.id}
+                    className="wallet-option"
+                    onClick={() => handleConnect(item.id)}
+                  >
+                    <span className={`wallet-icon ${item.id}`}>
+                      {item.id === "metamask" ? "M" : "OKX"}
+                    </span>
+
+                    <span className="wallet-option-name">
+                      {item.name}
+                      <small>Connect using {item.name}</small>
+                    </span>
+
+                    <span className="wallet-arrow">›</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="wallet-empty">
+                No supported wallet detected. Please install MetaMask or OKX Wallet.
+              </p>
+            )}
+
+            <small className="wallet-modal-note">
+              Your wallet stays in your control. LONGYU never stores your private keys.
+            </small>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
